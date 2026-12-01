@@ -50,13 +50,98 @@ Comprender y aplicar las tecnologías de virtualización que sustentan el cómpu
 | [`actividad3/kind-config.yaml`](actividad3/kind-config.yaml) | Configuración del clúster Kubernetes local en Kind con mapeo NodePort |
 | [`actividad3/deployment.yaml`](actividad3/deployment.yaml) | Manifiesto YAML del `Deployment` de Kubernetes (`mi-app`) |
 | [`actividad3/service.yaml`](actividad3/service.yaml) | Manifiesto YAML del `Service` tipo `NodePort` (`30080`) |
-| [`evidencias/`](evidencias/) | Capturas de pantalla de navegador, recortes de terminal y bitácoras de salida |
+| [`evidencias/actividad1/`](evidencias/actividad1/) | Capturas paso a paso de VirtualBox 7.2 y Ubuntu Server 24.04 LTS (Actividad 1) |
+| [`evidencias/`](evidencias/) | Capturas de pantalla de navegador, recortes de terminal y bitácoras de salida (Actividades 2 y 3) |
 
 ---
 
 ## 2. Actividad 1. Creación y administración de máquinas virtuales (20 puntos)
 
-> **Estado:** Pendiente de realización y documentación.
+### Objetivo
+Crear, configurar y administrar una máquina virtual con un hipervisor Tipo 2, comprendiendo los conceptos de asignación de recursos y aislamiento.
+
+### Desarrollo paso a paso
+
+#### Paso 1 y 2. Instalación del hipervisor, creación de la VM e instalación de Ubuntu Server 24.04 LTS
+1. Se instaló **Oracle VirtualBox 7.2.22 (ARM64 nativo)** sobre macOS (Apple M2 Pro, arquitectura `arm64` con virtualización asistida por hardware habilitada) y se descargó la imagen oficial **Ubuntu Server 24.04.5 LTS (`ubuntu-24.04.5-live-server-arm64.iso`)**.
+2. Se creó la máquina virtual **`Ubuntu`** asignando los recursos solicitados:
+   * **Procesador:** `2 vCPUs` (arquitectura ARM 64-bit).
+   * **Memoria RAM:** `2048 MB` (2 GB).
+   * **Almacenamiento:** Disco virtual `Ubuntu.vdi` de `20.00 GB` (asignación dinámica) en controlador `VirtioSCSI`.
+   * **Red:** Adaptador 1 (`Intel PRO/1000 MT Desktop`) en modo **NAT**.
+
+**Figura 1.1. Resumen de configuración de la VM `Ubuntu` en Oracle VirtualBox 7.2 Manager:**
+
+![Figura 1.1. Creación y configuración de la VM Ubuntu en VirtualBox](evidencias/actividad1/01-creacion-vm.png)
+
+3. Se completó la instalación del sistema operativo huésped **Ubuntu Server 24.04.5 LTS** creando el usuario `equipo8` y el host `ubuntu-p05`. Al iniciar sesión se ejecutó `uname -a && free -h && df -h` para comprobar el kernel Linux (`6.8.0-151-generic aarch64`), la memoria asignada (`1.9 GiB` totales) y las particiones del disco virtual:
+
+**Figura 1.2. Verificación del sistema operativo Ubuntu Server 24.04.5 LTS instalado y en ejecución:**
+
+![Figura 1.2. Terminal de Ubuntu Server 24.04.5 LTS instalada](evidencias/actividad1/02-instalacion-ubuntu.png)
+
+---
+
+#### Paso 3. Experimentación con snapshots (instantáneas)
+1. **Snapshot 1 (`1-Estado-Inicial`):** Con el sistema recién instalado y limpio, se tomó la primera instantánea desde el menú *Máquina → Tomar instantánea*.
+2. **Instalación de paquete y Snapshot 2 (`2-Con-Nginx`):** Dentro de la VM se instaló `nginx` (`sudo apt update && sudo apt install -y nginx`), se verificó su presencia y se tomó una segunda instantánea denominada `2-Con-Nginx`.
+3. **Restauración al estado inicial:** Se restauró la máquina virtual a `1-Estado-Inicial` y se volvió a iniciar la VM, comprobando que el entorno regresó al estado limpio previo a la instalación de `nginx` (donde el servicio/paquete deja de estar presente):
+
+**Figura 1.3. Árbol de instantáneas (`1-Estado-Inicial` y `2-Con-Nginx`) en VirtualBox junto con la VM restaurada al estado inicial:**
+
+![Figura 1.3. Snapshots en VirtualBox y restauración al estado inicial](evidencias/actividad1/03-snapshots-restauracion.png)
+
+---
+
+#### Paso 4. Modificación de recursos en caliente vs. con la VM apagada
+1. **Con la VM encendida (en caliente):** Al abrir *Settings → System → Motherboard* mientras la máquina virtual está en ejecución, el control deslizante de **Memoria base (`2048 MB`)** y la configuración de procesador aparecen **bloqueados/deshabilitados en gris**, demostrando que la reasignación de RAM y vCPUs requiere apagar la máquina en hipervisores Tipo 2 de escritorio. En cambio, periféricos como montar/desmontar ISOs, dispositivos USB o cambiar el estado del cable/modo de red sí pueden gestionarse en caliente.
+
+**Figura 1.4. Configuración de memoria RAM bloqueada mientras la VM está encendida (en caliente):**
+
+![Figura 1.4. Barra de memoria RAM bloqueada con VM encendida](evidencias/actividad1/04-recursos-vm-encendida.png)
+
+2. **Con la VM apagada (en frío):** Tras apagar el sistema huésped con `sudo poweroff` y volver a abrir *Settings → System → Motherboard*, la barra de **Memoria base** se habilita por completo (permitiendo reasignar la RAM libremente dentro del rango disponible en el host):
+
+**Figura 1.5. Configuración de memoria RAM habilitada tras apagar la VM (en frío):**
+
+![Figura 1.5. Barra de memoria RAM habilitada con VM apagada](evidencias/actividad1/05-recursos-vm-apagada.png)
+
+---
+
+#### Paso 5. Exportación de la VM como archivo OVA
+1. Con la VM apagada, se utilizó *Archivo → Exportar servicio virtualizado* (*Export Appliance*) para generar el paquete portable **`Ubuntu.ova`** (~2.04 GiB).
+2. **¿Qué contiene un archivo OVA y por qué es útil para la portabilidad?**
+   * Un archivo `.ova` (*Open Virtualization Archive*) es un empaquetado en formato **TAR** basado en el estándar abierto **OVF (*Open Virtualization Format*)** de la DMTF que reúne en un solo fichero:
+     1. **Descriptor `.ovf` (XML):** Especifica los metadatos y la topología de hardware virtual (vCPUs, RAM, controladores de disco y red).
+     2. **Imágenes de disco virtual (normalmente `.vmdk` comprimidos):** Contienen el sistema operativo y los datos del disco.
+     3. **Manifiesto `.mf`:** Contiene los hashes criptográficos (SHA-256 / SHA-1) para validar la integridad del paquete.
+     4. **Certificado opcional `.cert`:** Para firma digital del artefacto.
+   * **Portabilidad entre hipervisores:** Al estandarizar la descripción del hardware virtual en XML y usar discos compatibles, permite exportar una VM desde VirtualBox e importarla en VMware Workstation/Fusion, VMware ESXi, Proxmox VE o nubes públicas sin reinstalar ni reconfigurar el sistema desde cero.
+
+**Figura 1.6. Proceso de exportación de la máquina virtual `Ubuntu` al formato portable `Ubuntu.ova`:**
+
+![Figura 1.6. Exportación de la VM como archivo Ubuntu.ova](evidencias/actividad1/06-exportacion-ova.png)
+
+---
+
+### Preguntas de reflexión — Actividad 1
+
+#### a) ¿Qué diferencia observas entre usar NAT y Bridge como modo de red en la VM? ¿En qué escenario usarías cada uno?
+* **Modo NAT (*Network Address Translation*):** El hipervisor actúa como un router y servidor DHCP privado entre la VM y la red física. La máquina virtual recibe una IP privada aislada (por ejemplo, `10.0.2.15/24`) y comparte la IP del anfitrión para salir a Internet. Otros equipos de la red local LAN **no pueden iniciar conexiones directas hacia la VM**, salvo mediante reglas explícitas de reenvío de puertos (*Port Forwarding*).
+  * *Escenario de uso:* Desarrollo local, pruebas aisladas donde la VM solo necesita salida a Internet para instalar paquetes, o redes Wi-Fi públicas/universitarias que restringen múltiples direcciones MAC.
+* **Modo Bridge (*Adaptador Puente*):** Conecta la interfaz virtual de la VM directamente al switch de la red local a través de la tarjeta de red física del host. La VM obtiene su propia dirección IP del router/DHCP de la LAN (por ejemplo, `192.168.1.50/24`) y se comporta como un equipo independiente visible para toda la red.
+  * *Escenario de uso:* Cuando la VM aloja un servidor web, base de datos, servidor SSH o microservicio que debe ser accedido directamente desde otros dispositivos físicos de la misma red local.
+
+#### b) ¿Qué ventaja tiene un disco dinámico vs. un disco de tamaño fijo? ¿Cuál tiene mejor rendimiento y por qué?
+* **Ventaja del disco dinámico (*Thin Provisioning*):** Aunque el disco virtual se configure con un tope de 20 GB, el archivo `.vdi` en el host solo ocupa el espacio realmente escrito por el sistema operativo (~4 GB tras instalar Ubuntu Server) y crece bajo demanda. Esto ahorra almacenamiento en el disco físico del anfitrión y facilita mantener múltiples VMs y snapshots.
+* **¿Cuál tiene mejor rendimiento y por qué?:** El **disco de tamaño fijo (*Thick Provisioning*)** ofrece mejor rendimiento de escritura porque reserva los 20 GB de forma contigua desde el inicio. En un disco dinámico, cada vez que el SO huésped escribe bloques nuevos más allá del tamaño actual, el hipervisor debe expandir el archivo contenedor en el host y actualizar sus tablas de asignación, generando sobrecarga (*overhead*) de I/O y mayor fragmentación.
+
+#### c) ¿Por qué los proveedores de nube no usan VirtualBox o VMware Workstation en producción? ¿Qué hipervisor Tipo 1 usa cada uno (AWS, Azure, Google Cloud)?
+* **Por qué no usan hipervisores Tipo 2 en producción:** VirtualBox y VMware Workstation son **hipervisores Tipo 2 (*hosted*)** que corren como aplicaciones sobre un sistema operativo de escritorio. Esa capa adicional introduce latencia, consume recursos de CPU/RAM, reduce la densidad de VMs por servidor y amplía la superficie de ataque (una falla en el SO anfitrión derriba todas las VMs). Los centros de datos cloud requieren **hipervisores Tipo 1 (*bare-metal*)** directamente sobre el hardware, con aislamiento multi-inquilino estricto y descarga de red/almacenamiento en hardware dedicado (DPUs/SmartNICs).
+* **Hipervisor Tipo 1 en los principales proveedores cloud:**
+  * **AWS:** **AWS Nitro System**, hipervisor Tipo 1 ultraligero basado en **KVM** combinado con tarjetas dedicadas (*Nitro Cards* y *Nitro Security Chip*) que descargan red, almacenamiento y seguridad (históricamente usó **Xen** en generaciones anteriores).
+  * **Microsoft Azure:** **Azure Hypervisor**, una versión endurecida y optimizada a hiperescala de **Microsoft Hyper-V** (Tipo 1) complementada con hardware de aceleración (*Azure Boost*).
+  * **Google Cloud (GCP):** **KVM (Kernel-based Virtual Machine)** como hipervisor Tipo 1 sobre un host Linux minimalista, complementado con la infraestructura de descarga **Titanium** y un VMM moderno escrito en Rust (**Vanadium**).
 
 ---
 
@@ -696,6 +781,6 @@ Para los **ingenieros egresados de la ESCOM del Instituto Politécnico Nacional 
 
 | Sección / Actividad | Responsable principal | Entregables principales | Aportación |
 | :--- | :--- | :--- | :---: |
-| **Estructuración del Reporte, Análisis Comparativo y Documentación** | Israel Márquez Cárdenas | • Estructuración e integración general del reporte paso a paso en `practicas/P05/README.md`.<br>• Revisión de métricas comparativas, análisis de arquitecturas cloud y consolidación de conclusiones y referencias APA.<br>• *(Actividad 1 pendiente de integración)*. | 33.3 % |
+| **Actividad 1 (Máquinas Virtuales) y Estructuración del Reporte** | Israel Márquez Cárdenas | • Creación y documentación de la VM Ubuntu Server 24.04 LTS en VirtualBox 7.2 (snapshots, recursos en caliente/frío, exportación `.ova` y preguntas de reflexión).<br>• Estructuración e integración general del reporte paso a paso en `practicas/P05/README.md` y consolidación de conclusiones y referencias APA. | 33.3 % |
 | **Actividades 2 y 3 (Docker, Compose y Kubernetes)** | Esaul Tellez de la Cruz | • Implementación de Dockerfiles (`web`, `multistage` en Go single vs. multi-stage) y aplicación multi-contenedor Flask + PostgreSQL con Docker Compose.<br>• Despliegue y pruebas en clúster Kubernetes con Kind (`deployment.yaml`, `service.yaml`, escalado, simulación de falla *self-healing* y *rolling update/rollback*).<br>• Capturas de pantalla de terminal y navegador (`evidencias/`) y respuestas de reflexión de Actividades 2 y 3. | 33.4 % |
 | **Actividades 4 y 5 (Comparativa, Caso Broadcom y Ensayo)** | Salvador Sandoval Garibay | • Investigación y llenado de la Tabla 1 (VM, Contenedor, MicroVM, Wasm, Unikernel) y Tabla 2 (Impacto Broadcom-VMware, benchmarks de Proxmox VE, litigio en Países Bajos y estrategia de CTO).<br>• Respuestas a las preguntas de análisis de la Actividad 4 (Kubernetes vs. Swarm, Wasm/WASI y *Confidential Computing*).<br>• Redacción del ensayo integrador de la Actividad 5 contextualizado a las regiones de México (Querétaro) y al perfil del ingeniero de ESCOM-IPN. | 33.3 % |
